@@ -5,6 +5,7 @@ import { apiError, parseBody } from "@/lib/api";
 import { requireBotKey, resolveInstanceOrg } from "@/server/bot/auth";
 import { publish } from "@/server/events/bus";
 import { toHandoffReason } from "@/server/bot/handoff";
+import { avisarDerivacion } from "@/server/avisos/derivacion";
 
 export const dynamic = "force-dynamic";
 
@@ -68,6 +69,8 @@ export async function POST(req: Request) {
       type: "conversation.updated",
       data: { conversation: { id: conv.id } },
     });
+    // Aviso por correo al equipo (opcional, sin esperar: nunca bloquea).
+    void avisarDerivacion(organizationId, conv.id);
   }
   return Response.json({ ok: true });
 }

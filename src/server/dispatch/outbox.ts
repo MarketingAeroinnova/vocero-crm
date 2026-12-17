@@ -3,6 +3,7 @@ import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
 import { getEnv } from "@/lib/env";
 import { publish } from "@/server/events/bus";
+import { avisarDerivacion } from "@/server/avisos/derivacion";
 
 /**
  * 021 — El outbox del despachador.
@@ -383,4 +384,5 @@ export async function pasarAHumano(
     type: "conversation.updated",
     data: { conversation: { id: conversationId, handoffReason: "error" } },
   });
+  void avisarDerivacion(organizationId, conversationId);
 }

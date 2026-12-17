@@ -46,6 +46,15 @@ export const envSchema = z.object({
   // conversacion, no se le reporta nada a Meta y la superficie da 404.
   // Ej.: ATRIBUCION=on
   ATRIBUCION: z.string().optional(),
+  // Aviso por correo cuando el agente pasa una conversación a un humano.
+  // Apagado salvo que estén los destinatarios y el SMTP (src/server/avisos).
+  // Ej.: AVISO_DERIVACION_CORREO=asesor@negocio.com,otro@negocio.com
+  AVISO_DERIVACION_CORREO: z.string().optional(),
+  SMTP_HOST: z.string().optional(),
+  SMTP_PORT: z.string().optional(),
+  SMTP_USER: z.string().optional(),
+  SMTP_PASS: z.string().optional(),
+  SMTP_FROM: z.string().optional(),
   // 015: bases de los conectores. Solo se sobreescriben para apuntar a los
   // mocks en el self-test; en producción se usan las reales.
   ZOOM_BASE_URL: z.string().url().default("https://api.zoom.us/v2"),
