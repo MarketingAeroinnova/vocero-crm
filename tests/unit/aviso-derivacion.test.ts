@@ -57,9 +57,14 @@ describe("leerConfigAviso", () => {
     expect(c?.secure).toBe(false);
   });
 
-  it("usuario sin clave (o sin remitente) queda apagado", () => {
+  it("usuario sin clave: relay sin autenticar, el usuario de remitente", () => {
+    const c = leerConfigAviso({ AVISO_DERIVACION_CORREO: "a@b.cl", SMTP_HOST: "smtp-relay.gmail.com", SMTP_USER: "x@b.cl" });
+    expect(c?.auth).toBeNull();
+    expect(c?.from).toBe("x@b.cl");
+  });
+
+  it("clave sin usuario (o sin remitente) queda apagado", () => {
     const base = { AVISO_DERIVACION_CORREO: "a@b.cl", SMTP_HOST: "smtp.gmail.com" };
-    expect(leerConfigAviso({ ...base, SMTP_USER: "x@b.cl" })).toBeNull();
     expect(leerConfigAviso({ ...base, SMTP_PASS: "s", SMTP_FROM: "x@b.cl" })).toBeNull();
     expect(leerConfigAviso({ ...base })).toBeNull();
   });

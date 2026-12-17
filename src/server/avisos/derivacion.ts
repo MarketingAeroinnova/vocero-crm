@@ -12,8 +12,7 @@ import { HANDOFF_LABELS } from "@/lib/eventos-hilo";
  *
  * Conector OPCIONAL (constitución II): apagado salvo que estén las variables
  * `AVISO_DERIVACION_CORREO` (destinatarios), `SMTP_HOST` y un remitente
- * (`SMTP_FROM` o `SMTP_USER`). `SMTP_USER`/`SMTP_PASS` van juntos o no van:
- * sin ellos se envía sin autenticar, como pide un relay que autoriza por IP
+ * (`SMTP_FROM` o `SMTP_USER`). Sin `SMTP_PASS` se envía sin autenticar, como pide un relay que autoriza por IP
  * (p. ej. `smtp-relay.gmail.com` de Google Workspace). Su fallo jamás bloquea el traspaso: se llama sin esperar y
  * todo error queda en un log sin secretos. Las conversaciones del Laboratorio
  * (`is_test`) nunca avisan.
@@ -50,8 +49,10 @@ export function leerConfigAviso(env: Record<string, string | undefined>): Config
   const user = env.SMTP_USER?.trim();
   const pass = env.SMTP_PASS;
   if (destinatarios.length === 0 || !host) return null;
-  // Usuario sin clave (o al revés) es una configuración a medias: apagado.
-  if (!!user !== !!pass) return null;
+  // Clave sin usuario es una configuración a medias: apagado. Usuario sin
+  // clave sí vale: se envía sin autenticar (relay por IP) y el usuario solo
+  // sirve de remitente si no hay SMTP_FROM.
+  if (pass && !user) return null;
   const from = env.SMTP_FROM?.trim() || user;
   if (!from || !dominioDe(from)) return null;
   const port = Number.parseInt(env.SMTP_PORT ?? "", 10);
