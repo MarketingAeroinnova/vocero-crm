@@ -11,8 +11,10 @@ import { HANDOFF_LABELS } from "@/lib/eventos-hilo";
  * se entera. Pasadas 24 h ya no se le puede escribir sin plantilla.
  *
  * Conector OPCIONAL (constitución II): apagado salvo que estén las variables
- * `AVISO_DERIVACION_CORREO` (destinatarios) y `SMTP_HOST`/`SMTP_USER`/
- * `SMTP_PASS`. Su fallo jamás bloquea el traspaso: se llama sin esperar y
+ * `AVISO_DERIVACION_CORREO` (destinatarios), `SMTP_HOST` y un remitente
+ * (`SMTP_FROM` o `SMTP_USER`). `SMTP_USER`/`SMTP_PASS` van juntos o no van:
+ * sin ellos se envía sin autenticar, como pide un relay que autoriza por IP
+ * (p. ej. `smtp-relay.gmail.com` de Google Workspace). Su fallo jamás bloquea el traspaso: se llama sin esperar y
  * todo error queda en un log sin secretos. Las conversaciones del Laboratorio
  * (`is_test`) nunca avisan.
  */
@@ -22,10 +24,18 @@ export interface ConfigAviso {
   host: string;
   port: number;
   secure: boolean;
-  user: string;
-  pass: string;
+  /** `null` = relay sin autenticación (autorizado por IP). */
+  auth: { user: string; pass: string } | null;
   from: string;
+  /** Nombre para el EHLO: el dominio del remitente (los relays rechazan `localhost`). */
+  helo: string | undefined;
   baseUrl: string;
+}
+
+/** Dominio de un remitente, con o sin nombre visible: `"X <a@b.cl>"` → `b.cl`. */
+function dominioDe(from: string): string | undefined {
+  const m = /@([^\s@<>"]+)\s*>?\s*$/.exec(from.trim());
+  return m?.[1]?.toLowerCase();
 }
 
 const CORREO_RE = /^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/;
@@ -39,7 +49,11 @@ export function leerConfigAviso(env: Record<string, string | undefined>): Config
   const host = env.SMTP_HOST?.trim();
   const user = env.SMTP_USER?.trim();
   const pass = env.SMTP_PASS;
-  if (destinatarios.length === 0 || !host || !user || !pass) return null;
+  if (destinatarios.length === 0 || !host) return null;
+  // Usuario sin clave (o al revés) es una configuración a medias: apagado.
+  if (!!user !== !!pass) return null;
+  const from = env.SMTP_FROM?.trim() || user;
+  if (!from || !dominioDe(from)) return null;
   const port = Number.parseInt(env.SMTP_PORT ?? "", 10);
   const puerto = Number.isFinite(port) && port > 0 ? port : 465;
   return {
@@ -48,9 +62,9 @@ export function leerConfigAviso(env: Record<string, string | undefined>): Config
     port: puerto,
     // 465 = TLS directo; 587/25 = STARTTLS (nodemailer lo negocia solo).
     secure: puerto === 465,
-    user,
-    pass,
-    from: env.SMTP_FROM?.trim() || user,
+    auth: user && pass ? { user, pass } : null,
+    from,
+    helo: env.SMTP_HELO?.trim() || dominioDe(from),
     baseUrl: (env.APP_BASE_URL ?? "").replace(/\/+$/, ""),
   };
 }
@@ -222,7 +236,8 @@ export async function avisarDerivacion(
       host: config.host,
       port: config.port,
       secure: config.secure,
-      auth: { user: config.user, pass: config.pass },
+      ...(config.auth ? { auth: config.auth } : {}),
+      ...(config.helo ? { name: config.helo } : {}),
       connectionTimeout: 10_000,
       greetingTimeout: 10_000,
       socketTimeout: 15_000,

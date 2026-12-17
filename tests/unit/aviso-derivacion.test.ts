@@ -39,7 +39,29 @@ describe("leerConfigAviso", () => {
     expect(c?.port).toBe(465);
     expect(c?.secure).toBe(true);
     expect(c?.from).toBe("marketing@negocio.com");
+    expect(c?.auth).toEqual({ user: "marketing@negocio.com", pass: "secreto" });
+    expect(c?.helo).toBe("negocio.com");
     expect(c?.baseUrl).toBe("https://crm.negocio.com");
+  });
+
+  it("relay sin autenticación: basta host y remitente del dominio", () => {
+    const c = leerConfigAviso({
+      AVISO_DERIVACION_CORREO: "a@b.cl",
+      SMTP_HOST: "smtp-relay.gmail.com",
+      SMTP_PORT: "587",
+      SMTP_FROM: "Aeroinnova CRM <marketing@aeroinnova.com> ",
+    });
+    expect(c).not.toBeNull();
+    expect(c?.auth).toBeNull();
+    expect(c?.helo).toBe("aeroinnova.com");
+    expect(c?.secure).toBe(false);
+  });
+
+  it("usuario sin clave (o sin remitente) queda apagado", () => {
+    const base = { AVISO_DERIVACION_CORREO: "a@b.cl", SMTP_HOST: "smtp.gmail.com" };
+    expect(leerConfigAviso({ ...base, SMTP_USER: "x@b.cl" })).toBeNull();
+    expect(leerConfigAviso({ ...base, SMTP_PASS: "s", SMTP_FROM: "x@b.cl" })).toBeNull();
+    expect(leerConfigAviso({ ...base })).toBeNull();
   });
 
   it("587 usa STARTTLS", () => {
